@@ -1,7 +1,12 @@
 import { getAutoPinyin } from './chineseUtils';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+export const GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_FALLBACK_MODEL = 'gemini-3-flash-preview';
+const GEMINI_MODEL_CHAIN = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL] as const;
+
+function getGeminiEndpoint(model: string): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+}
 
 interface GeminiResponsePayload {
   candidates?: Array<{
@@ -12,6 +17,7 @@ interface GeminiResponsePayload {
   error?: {
     message?: string;
     code?: number;
+    status?: string;
   };
 }
 
@@ -24,6 +30,22 @@ function stripJsonFences(raw: string): string {
     .trim();
 }
 
+function isInvalidApiKeyError(status: number, detail: string): boolean {
+  if (status === 401) return true;
+  return /api[_\s-]*key.*(invalid|expired|not\s*valid)|invalid\s+api\s+key/i.test(detail);
+}
+
+function shouldFallbackModel(status: number, detail: string): boolean {
+  if (isInvalidApiKeyError(status, detail)) return false;
+  if (status === 404 || status === 429 || status === 503) return true;
+  if (status === 400 || status === 403) {
+    return /model|not\s*found|not\s*supported|deprecated|no\s*longer|unavailable|permission|access|quota/i.test(
+      detail,
+    );
+  }
+  return false;
+}
+
 async function callGeminiJSON<T>(apiKey: string, prompt: string): Promise<T> {
   const key = apiKey.trim();
   if (!key) {
@@ -32,41 +54,65 @@ async function callGeminiJSON<T>(apiKey: string, prompt: string): Promise<T> {
     );
   }
 
-  const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.35,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
+  let lastError: Error | null = null;
 
-  const data = (await res.json().catch(() => ({}))) as GeminiResponsePayload;
+  for (let i = 0; i < GEMINI_MODEL_CHAIN.length; i++) {
+    const model = GEMINI_MODEL_CHAIN[i];
+    const hasNext = i < GEMINI_MODEL_CHAIN.length - 1;
 
-  if (!res.ok) {
-    const detail = data.error?.message ?? `HTTP ${res.status}`;
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new Error(`Gemini API Key không hợp lệ hoặc chưa kích hoạt (${detail}).`);
+    const res = await fetch(`${getGeminiEndpoint(model)}?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.35,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as GeminiResponsePayload;
+
+    if (!res.ok) {
+      const detail = data.error?.message ?? `HTTP ${res.status}`;
+
+      if (hasNext && shouldFallbackModel(res.status, detail)) {
+        console.warn(
+          `Gemini model "${model}" failed (${res.status}: ${detail}), falling back to "${GEMINI_MODEL_CHAIN[i + 1]}"...`,
+        );
+        continue;
+      }
+
+      if (isInvalidApiKeyError(res.status, detail) || res.status === 403) {
+        lastError = new Error(
+          `Gemini API Key không hợp lệ hoặc chưa được cấp quyền cho model ${model} (${detail}).`,
+        );
+      } else if (res.status === 429) {
+        lastError = new Error(
+          'Đã chạm giới hạn tốc độ (Rate Limit) của Gemini API. Vui lòng chờ 15 giây rồi thử lại.',
+        );
+      } else {
+        lastError = new Error(`Lỗi gọi Gemini API (${model}): ${detail}`);
+      }
+      break;
     }
-    if (res.status === 429) {
-      throw new Error('Đã chạm giới hạn tốc độ (Rate Limit) của Gemini API. Vui lòng chờ 15 giây rồi thử lại.');
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      if (hasNext) continue;
+      throw new Error('Gemini không trả về nội dung. Vui lòng thử lại.');
     }
-    throw new Error(`Lỗi gọi Gemini API: ${detail}`);
+
+    try {
+      return JSON.parse(stripJsonFences(rawText)) as T;
+    } catch {
+      if (hasNext) continue;
+      throw new Error('Không thể phân tích JSON từ phản hồi của Gemini. Vui lòng thử lại.');
+    }
   }
 
-  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error('Gemini không trả về nội dung. Vui lòng thử lại.');
-  }
-
-  try {
-    return JSON.parse(stripJsonFences(rawText)) as T;
-  } catch {
-    throw new Error('Không thể phân tích JSON từ phản hồi của Gemini. Vui lòng thử lại.');
-  }
+  throw lastError ?? new Error('Không thể kết nối tới Gemini API. Vui lòng thử lại.');
 }
 
 export interface SentenceEvaluationResult {

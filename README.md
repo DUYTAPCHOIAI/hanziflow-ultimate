@@ -1,6 +1,6 @@
 # HanziFlow Ultimate — Ứng Dụng Học Tiếng Trung Chuẩn FSRS-5
 
-Ứng dụng web PWA **offline-first** (100% giao diện tiếng Việt) tích hợp thuật toán lặp lại ngắt quãng **FSRS-5**, luyện viết **HanziWriter + bảng vẽ tay HTML5 Canvas**, tách từ 1 chạm (**1-Click Sentence Mining**), **Xưởng Viết Luận AI (Gemini 2.5 Flash)** và đồng bộ đám mây **Supabase**.
+Ứng dụng web PWA **offline-first** (100% giao diện tiếng Việt) tích hợp thuật toán lặp lại ngắt quãng **FSRS-5**, luyện viết **HanziWriter + bảng vẽ tay HTML5 Canvas**, tách từ 1 chạm (**1-Click Sentence Mining**), **Xưởng Viết Luận AI (Gemini 3.5 Flash Lite)** và đồng bộ đám mây **Supabase**.
 
 ## Tính năng nổi bật
 
@@ -16,7 +16,7 @@
   3. Đọc hiểu $i+1$ (`Intl.Segmenter('zh-CN')` đào từ 1 chạm) & Nghe chép chính tả
   4. Điền khuyết ngữ cảnh (Smart Cloze + Diff từng ký tự)
   5. Luyện dịch 2 chiều (`Trung ↔ Việt`)
-  6. Xưởng Đặt Câu & Viết Luận Nâng Band HSK 4–5 (Google Gemini 2.5 Flash + Lịch sử bài viết)
+  6. Xưởng Đặt Câu & Viết Luận Nâng Band HSK 4–5 (Google Gemini 3.5 Flash Lite + Lịch sử bài viết)
   7. Mini Sprint tốc độ 5 / 10 phút (tự động gom lỗi sai vào Danh Sách Cần Giải Cứu)
 - **Thống kê & Quản lý dữ liệu:** Heatmap 90 ngày, dự báo khối lượng FSRS 7 ngày (`Recharts`), nhập/xuất CSV & Excel (`.xlsx`), AI tự động bổ sung cột trống, sao lưu `.JSON` và đồng bộ hai chiều qua Supabase (`/supabase/schema.sql`).
 

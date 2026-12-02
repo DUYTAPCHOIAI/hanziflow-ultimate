@@ -229,7 +229,7 @@ export function SettingsView({
           <KeyRound className="h-5 w-5 text-amber-600" />
           <div>
             <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
-              Google Gemini API (gemini-2.5-flash)
+              Google Gemini API (gemini-3.5-flash-lite)
             </h2>
             <p className="text-xs text-stone-500">
               Dùng cho Xưởng Viết Luận AI, Chấm đặt câu, Tra từ 1 chạm và AI Tự động bổ sung từ vựng

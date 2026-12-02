@@ -238,7 +238,7 @@ export function AIWorkshopMode({
         </div>
 
         <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400">
-          Gemini 2.5 Flash
+          gemini-3.5-flash-lite
         </span>
       </div>
 
