@@ -1,0 +1,248 @@
+import type { SeedItemDraft } from './hskSeed';
+
+/**
+ * 10 High-Frequency Confusable Word Pairs (Cặp Từ Dễ Nhầm HSK 3–5)
+ * Each item includes side-by-side contrastPair metadata and Vietnamese learner pitfall notes.
+ */
+export const CONFUSABLE_SEED_ITEMS: SeedItemDraft[] = [
+  {
+    id: 'conf-01',
+    hanzi: '刚才',
+    pinyin: 'gāngcái',
+    hanViet: 'Cương tài',
+    meaning: 'Vừa nãy, ban nãy (Danh từ chỉ thời gian — cách hiện tại vài phút)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Thời gian',
+    collocation: '刚才的事 / 就在刚才 / 刚才谁来了',
+    exampleCN: '刚才王经理给你打了个电话，让你回一下。',
+    exampleVI: 'Vừa nãy Giám đốc Vương gọi điện cho bạn, bảo bạn gọi lại đấy.',
+    commonMistakeVI:
+      '刚才 là DANH TỪ nên có thể đứng trước chủ ngữ ("刚才我看见他了"), làm định ngữ ("刚才的问题"), và dùng được phủ định ("刚才没下雨"). 刚刚 là PHÓ TỪ nên chỉ đứng TRƯỚC động từ và không đi với 没/不.',
+    contrastPair: {
+      partnerHanzi: '刚刚',
+      partnerPinyin: 'gānggāng',
+      differenceVI:
+        '刚才 (Danh từ): chỉ mốc thời gian "vừa nãy" (chỉ vài phút trước). 刚刚 (Phó từ): nhấn mạnh hành động "vừa mới" xảy ra (có thể là vài phút, vài ngày hay vài tháng theo cảm nhận chủ quan), luôn đứng sau chủ ngữ và trước động từ.',
+      contrastExampleCN: '他刚刚毕业三个月，就已经找到了理想的工作。',
+      contrastExampleVI: 'Anh ấy vừa mới tốt nghiệp 3 tháng mà đã tìm được công việc lý tưởng rồi.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-02',
+    hanzi: '以为',
+    pinyin: 'yǐwéi',
+    hanViet: 'Dĩ vi',
+    meaning: 'Tưởng rằng (ngầm hiểu sự thật thực tế KHÁC với suy nghĩ đó)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Nhận thức & Quan điểm',
+    collocation: '我还以为……呢 / 别以为……',
+    exampleCN: '我原以为这道题很难，没想到五分钟就做出来了。',
+    exampleVI: 'Tôi cứ tưởng bài này khó lắm, không ngờ 5 phút đã giải xong.',
+    commonMistakeVI:
+      'Người Việt hay dùng 以为 để nêu quan điểm cá nhân khi viết luận ("我以为保护环境很重要" -> SAI sắc thái!). Nêu quan điểm nghiêm túc phải dùng 认为; chỉ dùng 以为 khi "tưởng nhầm".',
+    contrastPair: {
+      partnerHanzi: '认为',
+      partnerPinyin: 'rènwéi',
+      differenceVI:
+        '以为 = "tưởng là" (phán đoán sai lệch với thực tế). 认为 = "cho rằng / nhận định" (quan điểm nghiêm túc, khách quan sau khi suy xét, cực chuẩn cho văn nghị luận HSK 4–5).',
+      contrastExampleCN: '多数专家认为，养成规律作息比熬夜补觉更有效。',
+      contrastExampleVI: 'Đa số chuyên gia cho rằng hình thành sinh hoạt điều độ hiệu quả hơn là thức khuya rồi ngủ bù.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-03',
+    hanzi: '终于',
+    pinyin: 'zhōngyú',
+    hanViet: 'Chung ư',
+    meaning: 'Cuối cùng cũng (sau quá trình chờ đợi/nỗ lực dài, thường mang cảm xúc)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Phó từ kết quả',
+    collocation: '终于成功了 / 终于明白了 / 终于等到你',
+    exampleCN: '经过两年的刻苦备考，她终于拿到了HSK六级证书。',
+    exampleVI: 'Sau 2 năm ôn thi chăm chỉ, cuối cùng cô ấy cũng cầm trên tay chứng chỉ HSK 6.',
+    commonMistakeVI:
+      '终于 là PHÓ TỪ, không làm định ngữ cho danh từ ("终于一天" -> SAI, phải dùng "最后一天"). Hơn nữa 终于 luôn gắn với kết quả ĐÃ mong đợi/xảy ra, hiếm khi dùng cho trình tự liệt kê.',
+    contrastPair: {
+      partnerHanzi: '最后',
+      partnerPinyin: 'zuìhòu',
+      differenceVI:
+        '终于 (Phó từ): nhấn mạnh kết quả đạt được sau quá trình gian nan/chờ đợi, giàu cảm xúc ("cuối cùng thì cũng..."). 最后 (Danh từ thời gian): chỉ thứ tự sau cùng ("cuối cùng / sau chót"), làm định ngữ được ("最后一次").',
+      contrastExampleCN: '请大家确认好行李，这是今天最后一班回市区的巴士。',
+      contrastExampleVI: 'Mọi người vui lòng kiểm tra kỹ hành lý, đây là chuyến xe buýt cuối cùng trong ngày về trung tâm.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-04',
+    hanzi: '必须',
+    pinyin: 'bìxū',
+    hanViet: 'Tất tu',
+    meaning: 'Bắt buộc phải (Phó từ + Động từ / Tính từ)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Bắt buộc & Thiết yếu',
+    collocation: '必须遵守 / 必须完成 / 必须承认',
+    exampleCN: '进入实验室之前，所有人员都必须佩戴护目镜。',
+    exampleVI: 'Trước khi vào phòng thí nghiệm, toàn bộ nhân sự đều bắt buộc phải đeo kính bảo hộ.',
+    commonMistakeVI:
+      'Hai chữ đọc y hệt nhau (bìxū) nên gõ Pinyin rất hay chọn nhầm! Nhớ mẹo: 必须 (không có bộ Thảo 艹) + ĐỘNG TỪ ("phải làm"); 必需 (có bộ Thảo 艹 như lương thảo) + DANH TỪ ("vật thiết yếu").',
+    contrastPair: {
+      partnerHanzi: '必需',
+      partnerPinyin: 'bìxū',
+      differenceVI:
+        '必须 (Phó từ): biểu thị mệnh lệnh/yêu cầu "nhất định phải + Động từ". 必需 (Động từ/Tính từ): nghĩa là "thiết yếu, không thể thiếu", thường đứng trước danh từ như 必需品 (nhu yếu phẩm).',
+      contrastExampleCN: '水和空气是人类生存最基本的必需品。',
+      contrastExampleVI: 'Nước và không khí là những nhu yếu phẩm cơ bản nhất cho sự sinh tồn của con người.',
+    },
+    nuanceTag: 'Trang trọng',
+  },
+  {
+    id: 'conf-05',
+    hanzi: '了解',
+    pinyin: 'liǎojiě',
+    hanViet: 'Liễu giải',
+    meaning: 'Tìm hiểu, nắm rõ thông tin/tình hình (bề rộng, sự kiện)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Nhận thức & Hiểu biết',
+    collocation: '了解情况 / 深入了解 / 互相了解',
+    exampleCN: '面试之前，最好先了解一下这家公司的核心业务。',
+    exampleVI: 'Trước khi phỏng vấn, tốt nhất nên tìm hiểu trước về mảng kinh doanh cốt lõi của công ty này.',
+    commonMistakeVI:
+      'Muốn nói "tìm hiểu tình hình / hiểu về một quốc gia" -> dùng 了解. Không dùng 理解 cho đối tượng là thông tin sự kiện ("理解一下情况" là SAI).',
+    contrastPair: {
+      partnerHanzi: '理解',
+      partnerPinyin: 'lǐjiě',
+      differenceVI:
+        '了解: nắm bắt thông tin, tìm hiểu tường tận sự việc/con người ("biết rõ, tìm hiểu"). 理解: thấu hiểu bản chất sâu xa, lý lẽ, hoặc cảm thông tâm trạng người khác ("hiểu sâu / thông cảm").',
+      contrastExampleCN: '谢谢你的理解，等忙完这个项目我一定好好陪你。',
+      contrastExampleVI: 'Cảm ơn sự thông cảm của bạn, xong dự án này tôi nhất định sẽ dành thời gian ở bên bạn.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-06',
+    hanzi: '原来',
+    pinyin: 'yuánlái',
+    hanViet: 'Nguyên lai',
+    meaning: 'Vốn trước đây; hóa ra là (phát hiện sự thật bất ngờ)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Thay đổi & Phát hiện',
+    collocation: '原来如此 / 原来的计划 / 原来是你',
+    exampleCN: '门一打开，原来是大学时期的老室友来给我送惊喜！',
+    exampleVI: 'Cửa vừa mở ra, hóa ra là bạn cùng phòng thời đại học đến tạo bất ngờ cho tôi!',
+    commonMistakeVI:
+      'Khi biểu thị "hóa ra là..." (ngộ ra sự thật mới phát hiện), CHỈ ĐƯỢC DÙNG 原来, tuyệt đối không thay bằng 本来! Ngoài ra 本来 còn có nghĩa "lẽ ra phải thế", còn 原来 thì không.',
+    contrastPair: {
+      partnerHanzi: '本来',
+      partnerPinyin: 'běnlái',
+      differenceVI:
+        '原来: 1) Trước đây (đã thay đổi); 2) "Hóa ra là" (mới vỡ lẽ). 本来: 1) Vốn dĩ ban đầu; 2) "Đáng lẽ ra" (về mặt đạo lý/lẽ thường vốn phải thế, vd: 这件事本来就该你负责).',
+      contrastExampleCN: '这件事本来就不怪你，你别一直往心里去。',
+      contrastExampleVI: 'Chuyện này vốn dĩ đâu phải lỗi tại bạn, đừng cứ để bụng mãi thế.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-07',
+    hanzi: '忽然',
+    pinyin: 'hūrán',
+    hanViet: 'Hốt nhiên',
+    meaning: 'Bỗng nhiên, chợt (CHỈ là Phó từ)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Mức độ & Tốc độ',
+    collocation: '忽然想起 / 忽然下起雨来 / 忽然明白',
+    exampleCN: '我正准备出门，天空忽然下起了倾盆大雨。',
+    exampleVI: 'Tôi đang chuẩn bị ra khỏi cửa thì trời bỗng nhiên đổ mưa như trút nước.',
+    commonMistakeVI:
+      'Không thể nói "很忽然" hoặc "忽然的事情"! Vì 忽然 chỉ là PHÓ TỪ, không bao giờ làm tính từ hay định ngữ. Nếu cần bổ nghĩa cho danh từ hoặc đi với 很/非常, bắt buộc dùng 突然.',
+    contrastPair: {
+      partnerHanzi: '突然',
+      partnerPinyin: 'tūrán',
+      differenceVI:
+        '忽然 chỉ là Phó từ (đứng trước động từ: 忽然停电了). 突然 vừa là Phó từ vừa là Tính từ — dùng được với 很 ("这件事发生得很突然") và làm định ngữ ("突然的变化").',
+      contrastExampleCN: '这个决定来得非常突然，大家一时都没反应过来。',
+      contrastExampleVI: 'Quyết định này đến quá đột ngột, mọi người nhất thời đều chưa kịp phản ứng.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-08',
+    hanzi: '经验',
+    pinyin: 'jīngyàn',
+    hanViet: 'Kinh nghiệm',
+    meaning: 'Kinh nghiệm thực tiễn rút ra được (chỉ là Danh từ)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Công việc & Cuộc sống',
+    collocation: '工作经验 / 积累经验 / 经验丰富',
+    exampleCN: '虽然他年纪不大，但在跨境电商领域已经积累了丰富经验。',
+    exampleVI: 'Tuy tuổi còn trẻ, nhưng anh ấy đã tích lũy được kinh nghiệm phong phú trong lĩnh vực thương mại điện tử xuyên biên giới.',
+    commonMistakeVI:
+      '经验 KHÔNG làm động từ được ("我经验过很多困难" -> SAI!). Muốn nói "đã từng trải qua sự việc gì", phải dùng động từ 经历 ("我经历过很多困难").',
+    contrastPair: {
+      partnerHanzi: '经历',
+      partnerPinyin: 'jīnglì',
+      differenceVI:
+        '经验 (Danh từ): kiến thức/kỹ năng thực tế đúc kết được sau khi làm việc. 经历 (Danh từ & Động từ): "sự từng trải / trải qua" những biến cố, chặng đường trong đời (không nhất thiết là kỹ năng nghề).',
+      contrastExampleCN: '那段独自在国外留学的经历，让我迅速成长起来。',
+      contrastExampleVI: 'Quãng thời gian từng trải một mình du học nơi xứ người ấy đã giúp tôi trưởng thành nhanh chóng.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-09',
+    hanzi: '合适',
+    pinyin: 'héshì',
+    hanViet: 'Hợp thích',
+    meaning: 'Phù hợp, vừa vặn (Tính từ — KHÔNG mang tân ngữ trực tiếp)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Tính từ vs Động từ',
+    collocation: '非常合适 / 合适的人选 / 尺寸合适',
+    exampleCN: '这双运动鞋的尺码刚好，穿在脚上非常合适。',
+    exampleVI: 'Đôi giày thể thao này cỡ vừa khít, mang vào chân vô cùng vừa vặn.',
+    commonMistakeVI:
+      'Lỗi sai số 1 ở HSK 3–4! Nhiều bạn viết "这份工作很合适我" -> SAI hoàn toàn vì 合适 là tính từ, KHÔNG được kéo theo tân ngữ "我". Phải sửa thành "这份工作很适合我" hoặc "这份工作对我来说很合适".',
+    contrastPair: {
+      partnerHanzi: '适合',
+      partnerPinyin: 'shìhé',
+      differenceVI:
+        '合适 là TÍNH TỪ (không nhận tân ngữ phía sau: 这件衣服很合适). 适合 là ĐỘNG TỪ (nhận trực tiếp tân ngữ phía sau: 这件衣服很适合你 / 适合初学者).',
+      contrastExampleCN: '这套分级阅读教材非常适合中级水平的越南学习者。',
+      contrastExampleVI: 'Bộ giáo trình đọc phân cấp này cực kỳ phù hợp với người học Việt Nam trình độ trung cấp.',
+    },
+    nuanceTag: 'Trung tính',
+  },
+  {
+    id: 'conf-10',
+    hanzi: '几乎',
+    pinyin: 'jīhū',
+    hanViet: 'Cơ hồ',
+    meaning: 'Hầu như, gần như (mức độ xấp xỉ 95%–99%)',
+    category: 'CONFUSABLE',
+    type: 'confusable',
+    subTag: 'Phó từ mức độ',
+    collocation: '几乎每天 / 几乎所有人都 / 几乎不可能',
+    exampleCN: '坚持使用三个月后，她几乎每天都能自主阅读中文新闻了。',
+    exampleVI: 'Sau 3 tháng kiên trì sử dụng, hầu như ngày nào cô ấy cũng có thể tự đọc tin tức tiếng Trung.',
+    commonMistakeVI:
+      'Khi nói "hầu như tất cả / hầu như mỗi ngày" (chỉ số lượng, tần suất gần đạt toàn bộ), CHỈ dùng 几乎, không dùng 差点儿 ("差点儿每天" -> SAI). 差点儿 chuyên dùng cho sự việc "suýt chút nữa xảy ra".',
+    contrastPair: {
+      partnerHanzi: '差点儿',
+      partnerPinyin: 'chàdiǎnr',
+      differenceVI:
+        '几乎: chỉ mức độ/tỉ lệ gần đạt tuyệt đối (hầu như, gần như), sắc thái trung tính/văn viết. 差点儿: "suýt nữa thì", giàu tính khẩu ngữ, hay diễn tả sự việc ngoài ý muốn suýt xảy ra (như suýt trễ, suýt ngã).',
+      contrastExampleCN: '早上闹钟没响，我差点儿就赶不上高铁了！',
+      contrastExampleVI: 'Sáng nay chuông báo thức không reo, tôi suýt chút nữa là trễ tàu cao tốc rồi!',
+    },
+    nuanceTag: 'Trung tính',
+  },
+];

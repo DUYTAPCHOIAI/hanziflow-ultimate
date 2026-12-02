@@ -1,0 +1,265 @@
+import { getAutoPinyin } from './chineseUtils';
+
+const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+interface GeminiResponsePayload {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+  error?: {
+    message?: string;
+    code?: number;
+  };
+}
+
+function stripJsonFences(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+async function callGeminiJSON<T>(apiKey: string, prompt: string): Promise<T> {
+  const key = apiKey.trim();
+  if (!key) {
+    throw new Error(
+      'Chưa cấu hình Gemini API Key. Vui lòng vào mục Cài đặt để nhập khóa Google Gemini API miễn phí của bạn.',
+    );
+  }
+
+  const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.35,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as GeminiResponsePayload;
+
+  if (!res.ok) {
+    const detail = data.error?.message ?? `HTTP ${res.status}`;
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw new Error(`Gemini API Key không hợp lệ hoặc chưa kích hoạt (${detail}).`);
+    }
+    if (res.status === 429) {
+      throw new Error('Đã chạm giới hạn tốc độ (Rate Limit) của Gemini API. Vui lòng chờ 15 giây rồi thử lại.');
+    }
+    throw new Error(`Lỗi gọi Gemini API: ${detail}`);
+  }
+
+  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new Error('Gemini không trả về nội dung. Vui lòng thử lại.');
+  }
+
+  try {
+    return JSON.parse(stripJsonFences(rawText)) as T;
+  } catch {
+    throw new Error('Không thể phân tích JSON từ phản hồi của Gemini. Vui lòng thử lại.');
+  }
+}
+
+export interface SentenceEvaluationResult {
+  score: number; // 1-10
+  grammarScore: number; // 1-10
+  naturalnessScore: number; // 1-10
+  keywordsUsed: Array<{ word: string; usedCorrectly: boolean; note: string }>;
+  feedbackVI: string;
+  correctedCN: string;
+  nativeUpgradeCN: string;
+}
+
+export async function evaluateSentenceWithAI(params: {
+  apiKey: string;
+  mandatoryWords: string[];
+  userSentence: string;
+}): Promise<SentenceEvaluationResult> {
+  const prompt = `Bạn là chuyên gia giảng dạy tiếng Trung HSK 3.0 dành cho người Việt.
+Học viên được yêu cầu đặt câu tiếng Trung sử dụng các từ khóa bắt buộc: ${params.mandatoryWords.join(', ')}.
+Câu của học viên: "${params.userSentence}"
+
+Hãy chấm điểm và giải thích chi tiết bằng tiếng Việt (nhấn mạnh lỗi ngữ pháp kiểu tiếng Việt nếu có).
+Trả về JSON đúng cấu trúc sau:
+{
+  "score": <số từ 1 đến 10, điểm tổng>,
+  "grammarScore": <số từ 1 đến 10>,
+  "naturalnessScore": <số từ 1 đến 10>,
+  "keywordsUsed": [
+    { "word": "<từ khóa>", "usedCorrectly": <true/false>, "note": "<nhận xét ngắn bằng tiếng Việt>" }
+  ],
+  "feedbackVI": "<nhận xét chi tiết lỗi sai ngữ pháp, sắc thái từ vựng và gợi ý sửa bằng tiếng Việt>",
+  "correctedCN": "<câu tiếng Trung đã sửa chuẩn ngữ pháp, giữ sát ý học viên>",
+  "nativeUpgradeCN": "<phiên bản nâng cấp tự nhiên như người bản xứ>"
+}`;
+
+  return callGeminiJSON<SentenceEvaluationResult>(params.apiKey, prompt);
+}
+
+export interface EssayEvaluationResult {
+  score: number; // 1-10
+  hskBand: string; // e.g. "HSK 4+ (Khá)" / "HSK 5 (Giỏi)"
+  idiomCheck: string;
+  feedbackVI: string;
+  correctedCN: string;
+  nativeUpgradeCN: string;
+}
+
+export async function evaluateEssayWithAI(params: {
+  apiKey: string;
+  topicTitle: string;
+  mandatoryIdioms: string[];
+  userEssay: string;
+}): Promise<EssayEvaluationResult> {
+  const prompt = `Bạn là giám khảo chấm thi viết HSK 4–5 chuẩn HSK 3.0, giàu kinh nghiệm sửa bài cho học viên Việt Nam.
+Đề bài: "${params.topicTitle}"
+Thành ngữ (成语) bắt buộc phải vận dụng: ${params.mandatoryIdioms.join(', ')}
+Bài viết của học viên:
+"""
+${params.userEssay}
+"""
+
+Hãy đánh giá toàn diện bằng tiếng Việt:
+1. Chấm band điểm HSK (ví dụ: "HSK 4 (Trung bình khá)", "HSK 4+ (Khá)", "HSK 5 (Tốt)", "HSK 5+ (Xuất sắc)") và thang điểm 1–10.
+2. Kiểm tra riêng từng thành ngữ bắt buộc: có dùng đúng ngữ cảnh, đúng chức năng ngữ pháp (vị ngữ/định ngữ/trạng ngữ) không?
+3. Chỉ rõ lỗi ngữ pháp, kết hợp từ (collocation), lỗi dịch từng chữ từ tiếng Việt sang tiếng Trung.
+4. Viết lại phiên bản đã sửa chuẩn xác (correctedCN) và phiên bản nâng band như bài mẫu bản xứ (nativeUpgradeCN, khoảng 100–160 chữ Hán).
+
+Trả về JSON đúng cấu trúc sau:
+{
+  "score": <số từ 1 đến 10>,
+  "hskBand": "<chuỗi đánh giá Band HSK>",
+  "idiomCheck": "<nhận xét chi tiết cách dùng từng thành ngữ bắt buộc bằng tiếng Việt>",
+  "feedbackVI": "<phân tích chi tiết điểm mạnh, lỗi sai cần sửa và mẹo nâng band bằng tiếng Việt>",
+  "correctedCN": "<bài viết tiếng Trung đã sửa sạch lỗi>",
+  "nativeUpgradeCN": "<bài viết tiếng Trung mẫu nâng band HSK 5 bản xứ>"
+}`;
+
+  return callGeminiJSON<EssayEvaluationResult>(params.apiKey, prompt);
+}
+
+export interface EnrichableVocabRow {
+  hanzi: string;
+  pinyin?: string;
+  hanViet?: string;
+  meaning?: string;
+  collocation?: string;
+  exampleCN?: string;
+  exampleVI?: string;
+}
+
+export interface EnrichedVocabResult {
+  hanzi: string;
+  pinyin: string;
+  hanViet: string;
+  meaning: string;
+  collocation: string;
+  exampleCN: string;
+  exampleVI: string;
+}
+
+/**
+ * Batch-enriches missing Pinyin, Hán-Việt, Meaning, Collocation, and Example sentences
+ * with chunking (batch of 8) and delay to respect rate limits.
+ */
+export async function enrichVocabBatchWithAI(params: {
+  apiKey: string;
+  rows: EnrichableVocabRow[];
+  onProgress?: (completed: number, total: number) => void;
+}): Promise<EnrichedVocabResult[]> {
+  const BATCH_SIZE = 8;
+  const results: EnrichedVocabResult[] = [];
+  const total = params.rows.length;
+
+  for (let i = 0; i < total; i += BATCH_SIZE) {
+    const batch = params.rows.slice(i, i + BATCH_SIZE);
+    const prompt = `Bạn là từ điển Hán-Việt và giảng viên tiếng Trung chuẩn HSK 3.0.
+Hãy bổ sung đầy đủ các trường còn trống cho danh sách từ tiếng Trung sau đây (giữ nguyên các trường đã có sẵn nếu hợp lý, chỉ điền đầy đủ những trường trống):
+${JSON.stringify(batch)}
+
+Yêu cầu:
+- pinyin: có dấu thanh điệu chuẩn (ví dụ: "xuéxí").
+- hanViet: âm Hán-Việt chuẩn xác (ví dụ: "Học tập").
+- meaning: nghĩa tiếng Việt súc tích, rõ ràng.
+- collocation: 2–3 cụm từ cố định hay dùng, ngăn cách bởi " / ".
+- exampleCN: 1 câu ví dụ tiếng Trung tự nhiên, có chứa từ mục tiêu.
+- exampleVI: dịch tiếng Việt tự nhiên cho exampleCN.
+
+Trả về JSON dạng mảng:
+{
+  "items": [
+    {
+      "hanzi": "...",
+      "pinyin": "...",
+      "hanViet": "...",
+      "meaning": "...",
+      "collocation": "...",
+      "exampleCN": "...",
+      "exampleVI": "..."
+    }
+  ]
+}`;
+
+    const response = await callGeminiJSON<{ items: EnrichedVocabResult[] }>(params.apiKey, prompt);
+    const byHanzi = new Map<string, EnrichedVocabResult>();
+    for (const item of response.items ?? []) {
+      byHanzi.set(item.hanzi.trim(), item);
+    }
+
+    for (const orig of batch) {
+      const enriched = byHanzi.get(orig.hanzi.trim());
+      results.push({
+        hanzi: orig.hanzi.trim(),
+        pinyin: orig.pinyin?.trim() || enriched?.pinyin || getAutoPinyin(orig.hanzi),
+        hanViet: orig.hanViet?.trim() || enriched?.hanViet || '',
+        meaning: orig.meaning?.trim() || enriched?.meaning || '',
+        collocation: orig.collocation?.trim() || enriched?.collocation || '',
+        exampleCN: orig.exampleCN?.trim() || enriched?.exampleCN || '',
+        exampleVI: orig.exampleVI?.trim() || enriched?.exampleVI || '',
+      });
+    }
+
+    params.onProgress?.(Math.min(i + BATCH_SIZE, total), total);
+
+    // Gentle pacing between batches to avoid 429 rate-limit spikes
+    if (i + BATCH_SIZE < total) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+  }
+
+  return results;
+}
+
+export interface QuickLookupResult {
+  hanzi: string;
+  pinyin: string;
+  hanViet: string;
+  meaning: string;
+  collocation: string;
+}
+
+export async function lookupMinedWordWithAI(
+  apiKey: string,
+  word: string,
+  contextSentence: string,
+): Promise<QuickLookupResult> {
+  const prompt = `Tra nhanh từ tiếng Trung "${word}" xuất hiện trong câu "${contextSentence}" cho người học Việt Nam.
+Trả về JSON đúng định dạng:
+{
+  "hanzi": "${word}",
+  "pinyin": "<pinyin có dấu thanh điệu>",
+  "hanViet": "<âm Hán-Việt>",
+  "meaning": "<nghĩa tiếng Việt ngắn gọn đúng ngữ cảnh>",
+  "collocation": "<2 cụm từ đi kèm hay gặp>"
+}`;
+  return callGeminiJSON<QuickLookupResult>(apiKey, prompt);
+}

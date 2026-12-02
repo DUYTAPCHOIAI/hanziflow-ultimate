@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --surface-bg: #fafaf8;
+    --surface-card: #ffffff;
+    --surface-subtle: #f4f3ef;
+    --border-hairline: #e7e5df;
+    --text-primary: #1c1917;
+    --text-secondary: #57534e;
+    --accent-seal: #c83e37;
+    --accent-seal-hover: #a82c25;
+  }
+
+  .dark {
+    --surface-bg: #0f1115;
+    --surface-card: #171a21;
+    --surface-subtle: #1f242e;
+    --border-hairline: #2a303d;
+    --text-primary: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --accent-seal: #e0524b;
+    --accent-seal-hover: #c83e37;
+  }
+
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--surface-bg);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface-bg);
+    color: var(--text-primary);
+    min-height: 100dvh;
+    margin: 0;
+  }
+}
+
+.font-hanzi {
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+/* Tone color utility classes (high contrast in both Light and Dark modes) */
+.tone-1 {
+  color: #dc2626;
+}
+.dark .tone-1 {
+  color: #f87171;
+}
+
+.tone-2 {
+  color: #d97706;
+}
+.dark .tone-2 {
+  color: #fbbf24;
+}
+
+.tone-3 {
+  color: #059669;
+}
+.dark .tone-3 {
+  color: #34d399;
+}
+
+.tone-4 {
+  color: #2563eb;
+}
+.dark .tone-4 {
+  color: #60a5fa;
+}
+
+.tone-0 {
+  color: #64748b;
+}
+.dark .tone-0 {
+  color: #94a3b8;
+}
+
+/* Subtle paper card styling */
+.paper-card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 4px 16px rgba(28, 25, 23, 0.03);
+}
+
+.dark .paper-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.45);
+}
+
+/* Smooth fade-in for study card transitions */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-card-in {
+  animation: fadeSlideUp 0.22s ease-out both;
+}
+
+/* HanziWriter character grid lines */
+.hanzi-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(200, 62, 55, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(200, 62, 55, 0.14) 1px, transparent 1px);
+  background-size: 50% 50%;
+  background-position: -1px -1px;
+}
