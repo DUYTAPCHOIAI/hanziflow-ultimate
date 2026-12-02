@@ -198,6 +198,8 @@ export interface EnrichableVocabRow {
   pinyin?: string;
   hanViet?: string;
   meaning?: string;
+  pos?: string;
+  topic?: string;
   collocation?: string;
   exampleCN?: string;
   exampleVI?: string;
@@ -208,14 +210,28 @@ export interface EnrichedVocabResult {
   pinyin: string;
   hanViet: string;
   meaning: string;
+  pos: string;
+  topic: string;
   collocation: string;
   exampleCN: string;
   exampleVI: string;
 }
 
+const STANDARD_TOPIC_LIST = [
+  'Học tập & Thi cử',
+  'Công việc & Kinh doanh',
+  'Giao tiếp & Xã hội',
+  'Đời sống & Gia đình',
+  'Du lịch & Di chuyển',
+  'Tâm lý & Cảm xúc',
+  'Kinh tế & Công nghệ',
+  'Nghị lực & Phát triển',
+  'Thời gian & Quản lý',
+];
+
 /**
- * Batch-enriches missing Pinyin, Hán-Việt, Meaning, Collocation, and Example sentences
- * with chunking (batch of 8) and delay to respect rate limits.
+ * Batch-enriches missing Pinyin, Hán-Việt, Meaning, Part of Speech (pos), Topic, Collocation,
+ * and Example sentences with chunking (batch of 8) and gentle pacing.
  */
 export async function enrichVocabBatchWithAI(params: {
   apiKey: string;
@@ -232,10 +248,12 @@ export async function enrichVocabBatchWithAI(params: {
 Hãy bổ sung đầy đủ các trường còn trống cho danh sách từ tiếng Trung sau đây (giữ nguyên các trường đã có sẵn nếu hợp lý, chỉ điền đầy đủ những trường trống):
 ${JSON.stringify(batch)}
 
-Yêu cầu:
+Yêu cầu bắt buộc:
 - pinyin: có dấu thanh điệu chuẩn (ví dụ: "xuéxí").
 - hanViet: âm Hán-Việt chuẩn xác (ví dụ: "Học tập").
 - meaning: nghĩa tiếng Việt súc tích, rõ ràng.
+- pos: Từ loại tiếng Việt chuẩn xác (chọn trong: "Danh từ", "Động từ", "Tính từ", "Phó từ", "Liên từ", "Giới từ", "Lượng từ", "Trợ từ", "Thành ngữ", "Cấu trúc", "Khẩu ngữ", "Cụm từ", hoặc ghép như "Động từ / Danh từ").
+- topic: 1 chủ đề thực tế sát nghĩa nhất (ưu tiên chọn trong: ${STANDARD_TOPIC_LIST.join(', ')}).
 - collocation: 2–3 cụm từ cố định hay dùng, ngăn cách bởi " / ".
 - exampleCN: 1 câu ví dụ tiếng Trung tự nhiên, có chứa từ mục tiêu.
 - exampleVI: dịch tiếng Việt tự nhiên cho exampleCN.
@@ -248,6 +266,8 @@ Trả về JSON dạng mảng:
       "pinyin": "...",
       "hanViet": "...",
       "meaning": "...",
+      "pos": "...",
+      "topic": "...",
       "collocation": "...",
       "exampleCN": "...",
       "exampleVI": "..."
@@ -268,6 +288,8 @@ Trả về JSON dạng mảng:
         pinyin: orig.pinyin?.trim() || enriched?.pinyin || getAutoPinyin(orig.hanzi),
         hanViet: orig.hanViet?.trim() || enriched?.hanViet || '',
         meaning: orig.meaning?.trim() || enriched?.meaning || '',
+        pos: orig.pos?.trim() || enriched?.pos || '',
+        topic: orig.topic?.trim() || enriched?.topic || '',
         collocation: orig.collocation?.trim() || enriched?.collocation || '',
         exampleCN: orig.exampleCN?.trim() || enriched?.exampleCN || '',
         exampleVI: orig.exampleVI?.trim() || enriched?.exampleVI || '',
@@ -276,9 +298,80 @@ Trả về JSON dạng mảng:
 
     params.onProgress?.(Math.min(i + BATCH_SIZE, total), total);
 
-    // Gentle pacing between batches to avoid 429 rate-limit spikes
     if (i + BATCH_SIZE < total) {
       await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+  }
+
+  return results;
+}
+
+export interface TopicTagInput {
+  id: string;
+  hanzi: string;
+  meaning: string;
+  type: string;
+  pos?: string;
+}
+
+export interface TopicTagResult {
+  id: string;
+  topic: string;
+  pos: string;
+}
+
+/**
+ * Batch-classifies cards into practical thematic topics (and fills missing Part of Speech)
+ * using gemini-3.5-flash-lite with automatic fallback to gemini-3-flash-preview.
+ */
+export async function classifyTopicsBatchWithAI(params: {
+  apiKey: string;
+  items: TopicTagInput[];
+  onProgress?: (completed: number, total: number) => void;
+}): Promise<TopicTagResult[]> {
+  const BATCH_SIZE = 15;
+  const results: TopicTagResult[] = [];
+  const total = params.items.length;
+
+  for (let i = 0; i < total; i += BATCH_SIZE) {
+    const batch = params.items.slice(i, i + BATCH_SIZE);
+    const prompt = `Bạn là chuyên gia biên soạn giáo trình tiếng Trung HSK 3.0 cho người Việt.
+Hãy phân loại chủ đề thực tế ("topic") và xác định Từ loại chuẩn ("pos") cho từng thẻ học sau:
+${JSON.stringify(batch)}
+
+Danh sách chủ đề chuẩn (ưu tiên chọn chính xác 1 chủ đề sát nhất):
+${STANDARD_TOPIC_LIST.map((t) => `- ${t}`).join('\n')}
+
+Từ loại chuẩn ("pos"): Danh từ, Động từ, Tính từ, Phó từ, Liên từ, Giới từ, Lượng từ, Trợ từ, Thành ngữ, Cấu trúc, Khẩu ngữ, Cụm từ (có thể ghép như "Động từ / Danh từ" nếu đa từ loại).
+
+Trả về JSON đúng định dạng:
+{
+  "results": [
+    { "id": "<giữ nguyên id đầu vào>", "topic": "<1 chủ đề chuẩn>", "pos": "<từ loại chuẩn>" }
+  ]
+}`;
+
+    const response = await callGeminiJSON<{ results: TopicTagResult[] }>(params.apiKey, prompt);
+    const byId = new Map<string, TopicTagResult>();
+    for (const r of response.results ?? []) {
+      byId.set(r.id, r);
+    }
+
+    for (const orig of batch) {
+      const hit = byId.get(orig.id);
+      if (hit) {
+        results.push({
+          id: orig.id,
+          topic: hit.topic?.trim() || 'Đời sống & Gia đình',
+          pos: orig.pos?.trim() || hit.pos?.trim() || '',
+        });
+      }
+    }
+
+    params.onProgress?.(Math.min(i + BATCH_SIZE, total), total);
+
+    if (i + BATCH_SIZE < total) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
 
@@ -289,6 +382,7 @@ export interface QuickLookupResult {
   hanzi: string;
   pinyin: string;
   hanViet: string;
+  pos: string;
   meaning: string;
   collocation: string;
 }
@@ -304,6 +398,7 @@ Trả về JSON đúng định dạng:
   "hanzi": "${word}",
   "pinyin": "<pinyin có dấu thanh điệu>",
   "hanViet": "<âm Hán-Việt>",
+  "pos": "<từ loại tiếng Việt, ví dụ: Động từ, Danh từ, Tính từ, Phó từ...>",
   "meaning": "<nghĩa tiếng Việt ngắn gọn đúng ngữ cảnh>",
   "collocation": "<2 cụm từ đi kèm hay gặp>"
 }`;

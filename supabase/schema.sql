@@ -11,6 +11,8 @@ create table if not exists public.study_items (
   meaning text not null default '',
   category text not null,
   type text not null,
+  pos text,
+  topic text,
   sub_tag text not null default '',
   radical_breakdown text,
   collocation text,

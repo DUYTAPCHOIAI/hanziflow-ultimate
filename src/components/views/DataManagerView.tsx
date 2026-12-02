@@ -15,10 +15,14 @@ import {
 import { useMemo, useRef, useState } from 'react';
 import {
   addCustomStudyItem,
+  bulkPutStudyItems,
   exportFullBackupJSON,
   importFullBackupJSON,
 } from '../../lib/db';
-import { enrichVocabBatchWithAI } from '../../lib/geminiService';
+import {
+  classifyTopicsBatchWithAI,
+  enrichVocabBatchWithAI,
+} from '../../lib/geminiService';
 import {
   downloadCSVTemplate,
   downloadExcelTemplate,
@@ -123,6 +127,76 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
     [previewRows, skipDuplicates],
   );
 
+  // AI Topic Tagging for existing DB cards
+  const [topicTagging, setTopicTagging] = useState(false);
+  const [topicProgress, setTopicProgress] = useState<{ done: number; total: number }>({
+    done: 0,
+    total: 0,
+  });
+
+  const untaggedItems = useMemo(
+    () => items.filter((i) => !i.topic?.trim() || !i.pos?.trim()),
+    [items],
+  );
+
+  const handleBulkAITopicTagging = async (reclassifyAll: boolean) => {
+    if (!settings.geminiApiKey.trim()) {
+      onGoToSettings();
+      return;
+    }
+    const targets = reclassifyAll ? items : untaggedItems;
+    if (targets.length === 0) {
+      setStatusMsg({
+        type: 'ok',
+        text: 'Toàn bộ thẻ trong kho đã có đầy đủ Chủ đề & Từ loại!',
+      });
+      return;
+    }
+    setTopicTagging(true);
+    setStatusMsg(null);
+    setTopicProgress({ done: 0, total: targets.length });
+    try {
+      const tagged = await classifyTopicsBatchWithAI({
+        apiKey: settings.geminiApiKey,
+        items: targets.map((t) => ({
+          id: t.id,
+          hanzi: t.hanzi,
+          meaning: t.meaning,
+          type: t.type,
+          pos: t.pos,
+        })),
+        onProgress: (done, total) => setTopicProgress({ done, total }),
+      });
+      const byId = new Map(tagged.map((r) => [r.id, r]));
+      const now = Date.now();
+      const toSave: StudyItem[] = [];
+      for (const orig of targets) {
+        const hit = byId.get(orig.id);
+        if (!hit) continue;
+        toSave.push({
+          ...orig,
+          topic: hit.topic || orig.topic,
+          pos: orig.pos?.trim() || hit.pos || orig.pos,
+          updatedAt: now,
+        });
+      }
+      if (toSave.length > 0) {
+        await bulkPutStudyItems(toSave);
+      }
+      setStatusMsg({
+        type: 'ok',
+        text: `🏷️ AI đã phân loại Chủ đề & Từ loại hoàn tất cho ${toSave.length} thẻ trong kho!`,
+      });
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Lỗi gọi AI phân loại chủ đề.',
+      });
+    } finally {
+      setTopicTagging(false);
+    }
+  };
+
   const handleAIEnrich = async () => {
     if (rowsNeedingAI.length === 0) return;
     setStatusMsg(null);
@@ -136,6 +210,8 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
           hanzi: r.hanzi,
           pinyin: r.pinyin,
           hanViet: r.hanViet,
+          pos: r.pos,
+          topic: r.topic,
           meaning: r.meaning,
           collocation: r.collocation,
           exampleCN: r.exampleCN,
@@ -153,6 +229,8 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
             ...row,
             pinyin: hit.pinyin || row.pinyin,
             hanViet: hit.hanViet || row.hanViet,
+            pos: hit.pos || row.pos,
+            topic: hit.topic || row.topic,
             meaning: hit.meaning || row.meaning,
             collocation: hit.collocation || row.collocation,
             exampleCN: hit.exampleCN || row.exampleCN,
@@ -164,7 +242,7 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
 
       setStatusMsg({
         type: 'ok',
-        text: `AI Gemini đã tự động bổ sung hoàn tất ${enriched.length} mục từ vựng!`,
+        text: `AI Gemini đã tự động bổ sung đầy đủ Pinyin, Từ loại, Chủ đề & Ví dụ cho ${enriched.length} mục!`,
       });
     } catch (err) {
       setStatusMsg({
@@ -195,6 +273,8 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
         hanzi: row.hanzi,
         pinyin: row.pinyin,
         hanViet: row.hanViet || undefined,
+        pos: row.pos || undefined,
+        topic: row.topic || undefined,
         meaning: row.meaning || 'Chưa cập nhật nghĩa',
         collocation: row.collocation || undefined,
         exampleCN: row.exampleCN,
@@ -355,8 +435,8 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
         <p className="mb-4 text-xs text-stone-500">
           Cấu trúc cột chuẩn:{' '}
           <code className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] dark:bg-stone-800">
-            Hanzi, Pinyin, HanViet, Meaning, Collocation, Example_CN, Example_VI, Category, Type,
-            SubTag, LiteralMeaning, GrammarRole
+            Hanzi, Pinyin, HanViet, POS, Meaning, Topic, Collocation, Example_CN, Example_VI,
+            Category, Type, SubTag, LiteralMeaning, GrammarRole
           </code>
         </p>
         <div className="flex flex-wrap gap-2.5">
@@ -384,6 +464,65 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
             <FileSpreadsheet className="h-4 w-4 text-sky-600" />
             Xuất toàn bộ {items.length} thẻ ra CSV
           </button>
+        </div>
+
+        {/* AI Topic Tagging Bar for Existing Warehouse */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+          <div className="text-xs">
+            <p className="font-bold text-amber-950 dark:text-amber-200">
+              🏷️ AI Tự động phân loại theo Chủ đề & Từ loại (gemini-3.5-flash-lite)
+            </p>
+            <p className="mt-0.5 text-amber-900/80 dark:text-amber-300/80">
+              Hiện có <strong>{untaggedItems.length}</strong> thẻ chưa đủ Chủ đề/Từ loại trên tổng{' '}
+              <strong>{items.length}</strong> thẻ.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {untaggedItems.length > 0 && (
+              <button
+                type="button"
+                disabled={topicTagging}
+                onClick={() => void handleBulkAITopicTagging(false)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
+              >
+                {topicTagging ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {topicTagging
+                  ? `Đang phân loại (${topicProgress.done}/${topicProgress.total})...`
+                  : `🏷️ AI Phân loại Chủ đề (${untaggedItems.length} thẻ trống)`}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={topicTagging}
+              onClick={() => void handleBulkAITopicTagging(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/80 bg-white px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-50 disabled:opacity-50 dark:border-amber-800 dark:bg-stone-900 dark:text-amber-300"
+            >
+              {topicTagging ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Phân loại lại toàn bộ kho
+            </button>
+          </div>
+          {topicTagging && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-200/70 dark:bg-amber-950">
+              <div
+                className="h-full rounded-full bg-amber-600 transition-all"
+                style={{
+                  width: `${
+                    topicProgress.total > 0
+                      ? Math.round((topicProgress.done / topicProgress.total) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          )}
         </div>
       </section>
 
@@ -434,7 +573,7 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="mt-4 rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900"
+              className="mt-4 cursor-pointer rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900"
             >
               Chọn file từ máy
             </button>
@@ -457,7 +596,7 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
               type="button"
               disabled={!pasteText.trim()}
               onClick={handleParsePaste}
-              className="self-end rounded-xl bg-[#C83E37] px-4 py-2 text-xs font-bold text-white hover:bg-[#A82C25] disabled:opacity-45"
+              className="cursor-pointer self-end rounded-xl bg-[#C83E37] px-4 py-2 text-xs font-bold text-white hover:bg-[#A82C25] disabled:opacity-45"
             >
               Xem trước dữ liệu dán
             </button>
@@ -495,7 +634,7 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
                       }
                       void handleAIEnrich();
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
                   >
                     {enriching ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -512,7 +651,7 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
                   type="button"
                   disabled={importing || enriching}
                   onClick={() => void handleCommitImport()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {importing ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -546,10 +685,12 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
                     <th className="px-3 py-2">Trạng thái</th>
                     <th className="px-3 py-2">Hanzi</th>
                     <th className="px-3 py-2">Pinyin</th>
+                    <th className="px-3 py-2">Từ loại</th>
                     <th className="px-3 py-2">Hán-Việt</th>
                     <th className="px-3 py-2">Nghĩa</th>
+                    <th className="px-3 py-2">Chủ đề</th>
                     <th className="px-3 py-2">Ví dụ CN</th>
-                    <th className="px-3 py-2">Danh mục</th>
+                    <th className="px-3 py-2">Cấp độ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
@@ -575,9 +716,15 @@ export function DataManagerView({ items, settings, onGoToSettings }: DataManager
                       </td>
                       <td className="font-hanzi px-3 py-2 text-sm font-bold">{row.hanzi}</td>
                       <td className="px-3 py-2 text-stone-500">{row.pinyin}</td>
+                      <td className="px-3 py-2 font-semibold text-sky-700 dark:text-sky-400">
+                        {row.pos || '—'}
+                      </td>
                       <td className="px-3 py-2">{row.hanViet || '—'}</td>
-                      <td className="max-w-[180px] truncate px-3 py-2">{row.meaning || '—'}</td>
-                      <td className="font-hanzi max-w-[200px] truncate px-3 py-2">
+                      <td className="max-w-[160px] truncate px-3 py-2">{row.meaning || '—'}</td>
+                      <td className="max-w-[150px] truncate px-3 py-2 text-teal-700 dark:text-teal-400">
+                        {row.topic || '—'}
+                      </td>
+                      <td className="font-hanzi max-w-[180px] truncate px-3 py-2">
                         {row.exampleCN || '—'}
                       </td>
                       <td className="px-3 py-2 font-semibold">{row.category}</td>

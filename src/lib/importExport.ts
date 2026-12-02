@@ -7,7 +7,9 @@ export const TEMPLATE_COLUMNS = [
   'Hanzi',
   'Pinyin',
   'HanViet',
+  'POS',
   'Meaning',
+  'Topic',
   'Collocation',
   'Example_CN',
   'Example_VI',
@@ -23,7 +25,9 @@ export interface ImportRowPreview {
   hanzi: string;
   pinyin: string;
   hanViet: string;
+  pos: string;
   meaning: string;
+  topic: string;
   collocation: string;
   exampleCN: string;
   exampleVI: string;
@@ -61,8 +65,9 @@ const TEMPLATE_SAMPLE_ROWS: Array<Record<(typeof TEMPLATE_COLUMNS)[number], stri
     Hanzi: '沟通',
     Pinyin: 'gōutōng',
     HanViet: 'Câu thông',
-    meaning: '',
+    POS: 'Động từ',
     Meaning: 'Giao tiếp, trao đổi thông tin',
+    Topic: 'Công việc & Kinh doanh',
     Collocation: '有效沟通 / 沟通能力 / 及时沟通',
     Example_CN: '团队成员之间保持及时沟通可以减少很多误会。',
     Example_VI: 'Duy trì trao đổi kịp thời giữa các thành viên nhóm có thể giảm thiểu rất nhiều hiểu lầm.',
@@ -71,12 +76,14 @@ const TEMPLATE_SAMPLE_ROWS: Array<Record<(typeof TEMPLATE_COLUMNS)[number], stri
     SubTag: 'Phối hợp nhóm',
     LiteralMeaning: '',
     GrammarRole: '',
-  } as unknown as Record<(typeof TEMPLATE_COLUMNS)[number], string>,
+  },
   {
     Hanzi: '循序渐进',
     Pinyin: 'xúnxù jiànjìn',
     HanViet: 'Tuần tự tiệm tiến',
+    POS: 'Thành ngữ',
     Meaning: 'Tiến từng bước theo trình tự hợp lý, không nóng vội',
+    Topic: 'Nghị lực & Phát triển',
     Collocation: '循序渐进地学习 / 循序渐进的过程',
     Example_CN: '语言学习应当循序渐进，切忌急于求成。',
     Example_VI: 'Học ngôn ngữ nên tiến từng bước theo trình tự, tránh nóng vội muốn thành công ngay.',
@@ -118,7 +125,6 @@ export function generateCSVTemplateString(): string {
 
 export function downloadCSVTemplate(): string {
   const csv = generateCSVTemplateString();
-  // Add UTF-8 BOM so Microsoft Excel displays Vietnamese & Hanzi characters accurately
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
   triggerFileDownload(blob, 'mau_tu_vung_hanziflow.csv');
   return csv;
@@ -132,7 +138,9 @@ export function downloadExcelTemplate(): void {
     { wch: 16 },
     { wch: 20 },
     { wch: 18 },
+    { wch: 16 },
     { wch: 28 },
+    { wch: 22 },
     { wch: 28 },
     { wch: 36 },
     { wch: 36 },
@@ -156,7 +164,9 @@ export function generateItemsCSVString(items: StudyItem[]): string {
     item.hanzi,
     item.pinyin,
     item.hanViet ?? '',
+    item.pos ?? '',
     item.meaning,
+    item.topic ?? '',
     item.collocation ?? '',
     item.exampleCN,
     item.exampleVI,
@@ -227,27 +237,32 @@ export function buildPreviewRows(
 
     const rawPinyin = pickField(rec, ['Pinyin', 'Phiên âm']);
     const hanViet = pickField(rec, ['HanViet', 'Han_Viet', 'Hán Việt', 'AmHanViet']);
+    const pos = pickField(rec, ['POS', 'Từ loại', 'TuLoai', 'PartOfSpeech', 'WordType']);
     const meaning = pickField(rec, ['Meaning', 'Nghĩa', 'Meaning_VI', 'Vietnamese']);
+    const topic = pickField(rec, ['Topic', 'Chủ đề', 'ChuDe', 'Theme']);
     const collocation = pickField(rec, ['Collocation', 'Cụm từ']);
     const exampleCN = pickField(rec, ['Example_CN', 'ExampleCN', 'Ví dụ CN']);
     const exampleVI = pickField(rec, ['Example_VI', 'ExampleVI', 'Ví dụ VI']);
     const category = normalizeCategory(pickField(rec, ['Category', 'Danh mục', 'HSK']));
     const type = normalizeType(pickField(rec, ['Type', 'Loại']), category);
-    const subTag = pickField(rec, ['SubTag', 'Sub_Tag', 'Chủ đề']) || 'Tự nhập';
+    const subTag = pickField(rec, ['SubTag', 'Sub_Tag', 'Nhãn phụ']) || 'Tự nhập';
     const literalMeaning = pickField(rec, ['LiteralMeaning', 'Literal_Meaning', 'Nghĩa đen']);
     const grammarRole = pickField(rec, ['GrammarRole', 'Grammar_Role', 'Vai trò ngữ pháp']);
 
     const isDuplicate = existingHanziSet.has(hanzi) || seenInBatch.has(hanzi);
     seenInBatch.add(hanzi);
 
-    const needsEnrichment = !rawPinyin || !hanViet || !meaning || !collocation || !exampleCN;
+    const needsEnrichment =
+      !rawPinyin || !hanViet || !pos || !meaning || !topic || !collocation || !exampleCN;
 
     rows.push({
       rowIndex: idx + 1,
       hanzi,
       pinyin: rawPinyin || getAutoPinyin(hanzi),
       hanViet,
+      pos,
       meaning,
+      topic,
       collocation,
       exampleCN,
       exampleVI,
@@ -279,7 +294,6 @@ export async function parseImportFile(
     return buildPreviewRows(jsonRows, existingHanziSet);
   }
 
-  // CSV / TSV fallback via PapaParse
   const text = await file.text();
   return parsePastedTabularText(text, existingHanziSet);
 }
@@ -296,7 +310,7 @@ export function parsePastedTabularText(
   if (!trimmed) return [];
 
   const firstLine = trimmed.split(/\r?\n/)[0] ?? '';
-  const hasHeader = /hanzi|pinyin|meaning|category|chữ hán/i.test(firstLine);
+  const hasHeader = /hanzi|pinyin|meaning|category|chữ hán|từ loại|pos|topic/i.test(firstLine);
 
   if (hasHeader) {
     const parsed = Papa.parse<Record<string, unknown>>(trimmed, {
@@ -306,7 +320,6 @@ export function parsePastedTabularText(
     return buildPreviewRows(parsed.data, existingHanziSet);
   }
 
-  // Headerless paste: support 1 to 12 columns in TEMPLATE_COLUMNS order
   const parsed = Papa.parse<string[]>(trimmed, {
     header: false,
     skipEmptyLines: true,

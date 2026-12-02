@@ -94,13 +94,23 @@ export function VocabStudyMode({
     <div className="paper-card animate-card-in mx-auto w-full max-w-3xl rounded-3xl p-5 sm:p-8">
       {/* Meta Row */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span
             className="rounded-lg px-2.5 py-1 font-semibold text-white"
             style={{ backgroundColor: catMeta.color }}
           >
             {catMeta.shortLabel}
           </span>
+          {item.pos && (
+            <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-bold text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
+              {item.pos}
+            </span>
+          )}
+          {item.topic && (
+            <span className="rounded-lg border border-teal-200/80 bg-teal-50/70 px-2.5 py-1 font-semibold text-teal-800 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-300">
+              🏷️ {item.topic}
+            </span>
+          )}
           <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
             {item.subTag}
           </span>

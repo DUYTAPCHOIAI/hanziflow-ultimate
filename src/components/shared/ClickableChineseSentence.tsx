@@ -84,6 +84,8 @@ export function ClickableChineseSentence({
       hanzi: selectedWord,
       pinyin: py,
       hanViet: aiLookup?.hanViet || localMatch?.hanViet,
+      pos: aiLookup?.pos || localMatch?.pos,
+      topic: localMatch?.topic,
       meaning,
       category,
       type: 'vocab',
@@ -160,6 +162,11 @@ export function ClickableChineseSentence({
                 <span className="text-sm font-semibold text-[#C83E37] dark:text-rose-400">
                   {aiLookup?.pinyin || localMatch?.pinyin || getAutoPinyin(selectedWord)}
                 </span>
+                {(aiLookup?.pos || localMatch?.pos) && (
+                  <span className="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-950/50 dark:text-sky-300">
+                    {aiLookup?.pos || localMatch?.pos}
+                  </span>
+                )}
                 {(aiLookup?.hanViet || localMatch?.hanViet) && (
                   <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                     {aiLookup?.hanViet || localMatch?.hanViet}

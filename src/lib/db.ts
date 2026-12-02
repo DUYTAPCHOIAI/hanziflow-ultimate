@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { buildSeedStudyItems } from '../data';
+import { buildSeedStudyItems, SEED_POS_TOPIC_MAP } from '../data';
 import type {
   AppSettings,
   Category,
@@ -49,6 +49,13 @@ class HanziFlowDB extends Dexie {
     this.version(1).stores({
       studyItems:
         'id, hanzi, category, type, subTag, source, rescueFlag, createdAt, fsrs.due, fsrs.state',
+      reviewLogs: 'id, itemId, dateKey, timestamp, mode, category',
+      essayRecords: 'id, createdAt, mode',
+      settings: 'id',
+    });
+    this.version(2).stores({
+      studyItems:
+        'id, hanzi, category, type, pos, topic, subTag, source, rescueFlag, createdAt, fsrs.due, fsrs.state',
       reviewLogs: 'id, itemId, dateKey, timestamp, mode, category',
       essayRecords: 'id, createdAt, mode',
       settings: 'id',
@@ -183,6 +190,23 @@ export function ensureDatabaseReady(): Promise<void> {
               await db.studyItems.bulkAdd(missing);
             }
           });
+        } else {
+          // Non-destructive backfill: only populate missing pos/topic on seed items, never touch FSRS
+          const allExisting = await db.studyItems.toArray();
+          const toPatch: StudyItem[] = [];
+          for (const item of allExisting) {
+            const meta = SEED_POS_TOPIC_MAP[item.id];
+            if (meta && (!item.pos || !item.topic)) {
+              toPatch.push({
+                ...item,
+                pos: item.pos || meta.pos,
+                topic: item.topic || meta.topic,
+              });
+            }
+          }
+          if (toPatch.length > 0) {
+            await db.studyItems.bulkPut(toPatch);
+          }
         }
         fallbackActive = false;
         fallbackMode = 'indexeddb';
@@ -346,6 +370,21 @@ export async function bulkPutStudyItems(items: StudyItem[]): Promise<void> {
   await db.studyItems.bulkPut(items);
 }
 
+export async function updateStudyItem(updated: StudyItem): Promise<void> {
+  const next: StudyItem = { ...updated, updatedAt: Date.now() };
+  if (fallbackActive) {
+    loadFallbackStore();
+    memoryState = {
+      ...memoryState!,
+      studyItems: memoryState!.studyItems.map((it) => (it.id === next.id ? next : it)),
+    };
+    persistFallbackToLocalStorage();
+    notifyFallbackListeners();
+    return;
+  }
+  await db.studyItems.put(next);
+}
+
 export async function addCustomStudyItem(input: {
   hanzi: string;
   pinyin: string;
@@ -353,6 +392,8 @@ export async function addCustomStudyItem(input: {
   meaning: string;
   category: Category;
   type: ItemType;
+  pos?: string;
+  topic?: string;
   subTag: string;
   radicalBreakdown?: string;
   collocation?: string;
@@ -381,6 +422,8 @@ export async function addCustomStudyItem(input: {
       meaning: input.meaning.trim(),
       category: input.category,
       type: input.type,
+      pos: input.pos?.trim() || undefined,
+      topic: input.topic?.trim() || undefined,
       subTag: input.subTag.trim() || 'Tự thu thập',
       radicalBreakdown: input.radicalBreakdown?.trim() || undefined,
       collocation: input.collocation?.trim() || undefined,
@@ -420,6 +463,8 @@ export async function addCustomStudyItem(input: {
     meaning: input.meaning.trim(),
     category: input.category,
     type: input.type,
+    pos: input.pos?.trim() || undefined,
+    topic: input.topic?.trim() || undefined,
     subTag: input.subTag.trim() || 'Tự thu thập',
     radicalBreakdown: input.radicalBreakdown?.trim() || undefined,
     collocation: input.collocation?.trim() || undefined,

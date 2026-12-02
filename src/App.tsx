@@ -338,7 +338,13 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'decks' && <DeckBrowserView items={items} settings={settings} />}
+        {activeTab === 'decks' && (
+          <DeckBrowserView
+            items={items}
+            settings={settings}
+            onGoToSettings={() => setActiveTab('settings')}
+          />
+        )}
 
         {activeTab === 'weakness' && (
           <WeaknessTrackerView

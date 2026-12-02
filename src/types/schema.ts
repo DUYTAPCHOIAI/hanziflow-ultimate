@@ -49,6 +49,10 @@ export interface StudyItem {
   meaning: string;
   category: Category;
   type: ItemType;
+  /** Part of Speech in Vietnamese, e.g., Danh từ, Động từ, Tính từ, Phó từ, Thành ngữ */
+  pos?: string;
+  /** Real-world thematic topic for cross-level filtering, e.g., Công việc & Kinh doanh */
+  topic?: string;
   subTag: string;
   radicalBreakdown?: string;
   collocation?: string;
@@ -201,3 +205,31 @@ export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   idiom: 'Thành ngữ',
   confusable: 'Từ dễ nhầm',
 };
+
+export const POS_OPTIONS = [
+  'Danh từ',
+  'Động từ',
+  'Tính từ',
+  'Phó từ',
+  'Liên từ',
+  'Giới từ',
+  'Lượng từ',
+  'Trợ từ',
+  'Thành ngữ',
+  'Cấu trúc',
+  'Khẩu ngữ',
+  'Cụm từ',
+] as const;
+
+export const STANDARD_TOPICS = [
+  'Học tập & Thi cử',
+  'Công việc & Kinh doanh',
+  'Giao tiếp & Xã hội',
+  'Đời sống & Gia đình',
+  'Du lịch & Di chuyển',
+  'Tâm lý & Cảm xúc',
+  'Kinh tế & Công nghệ',
+  'Nghị lực & Phát triển',
+  'Thời gian & Quản lý',
+] as const;
+

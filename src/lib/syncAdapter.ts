@@ -28,6 +28,8 @@ interface SupabaseStudyItemRow {
   meaning: string;
   category: string;
   type: string;
+  pos?: string | null;
+  topic?: string | null;
   sub_tag: string;
   radical_breakdown: string | null;
   collocation: string | null;
@@ -56,6 +58,8 @@ function toSupabaseRow(item: StudyItem): SupabaseStudyItemRow {
     meaning: item.meaning,
     category: item.category,
     type: item.type,
+    pos: item.pos ?? null,
+    topic: item.topic ?? null,
     sub_tag: item.subTag,
     radical_breakdown: item.radicalBreakdown ?? null,
     collocation: item.collocation ?? null,
@@ -85,6 +89,8 @@ function fromSupabaseRow(row: SupabaseStudyItemRow): StudyItem {
     meaning: row.meaning,
     category: row.category as StudyItem['category'],
     type: row.type as StudyItem['type'],
+    pos: row.pos ?? undefined,
+    topic: row.topic ?? undefined,
     subTag: row.sub_tag,
     radicalBreakdown: row.radical_breakdown ?? undefined,
     collocation: row.collocation ?? undefined,

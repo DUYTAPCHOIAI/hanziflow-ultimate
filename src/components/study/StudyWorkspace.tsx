@@ -59,10 +59,36 @@ const MODE_TABS: Array<{
   { key: 'sprint', label: '7. Sprint Tốc độ', short: 'Sprint', icon: Flame },
 ];
 
+export type ContentTypeFilter =
+  | 'random'
+  | 'vocab'
+  | 'grammar_confusable'
+  | 'spoken'
+  | 'idiom';
+
+const CONTENT_FILTER_OPTIONS: Array<{ value: ContentTypeFilter; label: string }> = [
+  { value: 'random', label: '🎲 Ngẫu nhiên (Học xen kẽ)' },
+  { value: 'vocab', label: '📖 Chỉ Từ vựng' },
+  { value: 'grammar_confusable', label: '📐 Chỉ Ngữ pháp & Từ dễ nhầm' },
+  { value: 'spoken', label: '💬 Chỉ Câu giao tiếp' },
+  { value: 'idiom', label: '✍️ Chỉ Thành ngữ viết' },
+];
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 function computeOrderedQueueIds(
   allItems: StudyItem[],
   mode: StudyModeKey,
   filterCategory: Category | 'ALL' | 'RESCUE',
+  contentFilter: ContentTypeFilter,
+  topicFilter: string,
   dailyNewLimit: number,
   nowMs: number,
 ): string[] {
@@ -70,22 +96,54 @@ function computeOrderedQueueIds(
 
   let pool = allItems;
 
+  // 1. Category / Rescue filter
   if (filterCategory === 'RESCUE') {
     pool = pool.filter((i) => isItemWeak(i));
   } else if (filterCategory !== 'ALL') {
     pool = pool.filter((i) => i.category === filterCategory);
   }
 
-  if (mode === 'grammar') {
+  // 2. Topic filter
+  if (topicFilter !== 'ALL') {
+    pool = pool.filter((i) => (i.topic || '') === topicFilter);
+  }
+
+  // 3. Explicit Content Type filter
+  if (contentFilter === 'vocab') {
+    pool = pool.filter((i) => i.type === 'vocab');
+  } else if (contentFilter === 'grammar_confusable') {
+    pool = pool.filter((i) => i.type === 'grammar' || i.type === 'confusable');
+  } else if (contentFilter === 'spoken') {
+    pool = pool.filter((i) => i.type === 'spoken');
+  } else if (contentFilter === 'idiom') {
+    pool = pool.filter((i) => i.type === 'idiom');
+  }
+
+  // 4. Mode-specific purity constraints
+  if (mode === 'vocab') {
+    // Default in "1. Từ vựng & Nói": strictly type === 'vocab' so Vietnamese grammar formulas never enter stroke practice
+    if (contentFilter === 'random') {
+      pool = pool.filter((i) => i.type === 'vocab');
+    } else {
+      // Even if user chose another filter while on Vocab tab, exclude grammar formulas with Vietnamese labels
+      pool = pool.filter((i) => i.type !== 'grammar');
+    }
+  } else if (mode === 'grammar') {
     const onlyGram = pool.filter((i) => i.type === 'grammar' || i.type === 'confusable');
-    if (onlyGram.length > 0) pool = onlyGram;
+    if (onlyGram.length > 0 || contentFilter === 'grammar_confusable') {
+      pool = onlyGram;
+    }
   } else if (mode === 'cloze' || mode === 'sentence' || mode === 'translate') {
     const withEx = pool.filter((i) => Boolean(i.exampleCN?.trim()));
     if (withEx.length > 0) pool = withEx;
   }
 
   const due = pool.filter((i) => isItemDue(i, nowMs)).sort((a, b) => a.fsrs.due - b.fsrs.due);
-  const fresh = pool.filter((i) => isItemNew(i)).slice(0, dailyNewLimit);
+  const rawFresh = pool.filter((i) => isItemNew(i));
+  const fresh = (contentFilter === 'random' ? shuffleArray(rawFresh) : rawFresh).slice(
+    0,
+    dailyNewLimit,
+  );
   const upcoming = pool
     .filter((i) => !isItemDue(i, nowMs) && !isItemNew(i))
     .sort((a, b) => a.fsrs.due - b.fsrs.due);
@@ -109,8 +167,20 @@ export function StudyWorkspace({
 }: StudyWorkspaceProps) {
   const [mode, setMode] = useState<StudyModeKey>(initialMode);
   const [filterCategory, setFilterCategory] = useState<Category | 'ALL' | 'RESCUE'>(initialCategory);
+  const [contentFilter, setContentFilter] = useState<ContentTypeFilter>(
+    initialMode === 'vocab' ? 'vocab' : 'random',
+  );
+  const [topicFilter, setTopicFilter] = useState<string>('ALL');
   const [queueIds, setQueueIds] = useState<string[]>(() =>
-    computeOrderedQueueIds(allItems, initialMode, initialCategory, settings.dailyNewLimit, Date.now()),
+    computeOrderedQueueIds(
+      allItems,
+      initialMode,
+      initialCategory,
+      initialMode === 'vocab' ? 'vocab' : 'random',
+      'ALL',
+      settings.dailyNewLimit,
+      Date.now(),
+    ),
   );
   const [cursor, setCursor] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -122,10 +192,34 @@ export function StudyWorkspace({
     cardStartRef.current = Date.now();
   }, []);
 
+  const availableTopics = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of allItems) {
+      if (item.topic?.trim()) {
+        const t = item.topic.trim();
+        counts.set(t, (counts.get(t) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [allItems]);
+
   const rebuildQueue = useCallback(
-    (nextMode: StudyModeKey, nextCat: Category | 'ALL' | 'RESCUE') => {
+    (
+      nextMode: StudyModeKey,
+      nextCat: Category | 'ALL' | 'RESCUE',
+      nextContent: ContentTypeFilter,
+      nextTopic: string,
+    ) => {
       setQueueIds(
-        computeOrderedQueueIds(allItems, nextMode, nextCat, settings.dailyNewLimit, Date.now()),
+        computeOrderedQueueIds(
+          allItems,
+          nextMode,
+          nextCat,
+          nextContent,
+          nextTopic,
+          settings.dailyNewLimit,
+          Date.now(),
+        ),
       );
       setCursor(0);
       setRevealed(false);
@@ -135,13 +229,33 @@ export function StudyWorkspace({
   );
 
   const handleModeChange = (nextMode: StudyModeKey) => {
+    // Automatically align default content filter when entering Vocab or Grammar tabs
+    const nextContent: ContentTypeFilter =
+      nextMode === 'vocab'
+        ? 'vocab'
+        : nextMode === 'grammar'
+          ? 'grammar_confusable'
+          : contentFilter === 'vocab' || contentFilter === 'grammar_confusable'
+            ? 'random'
+            : contentFilter;
     setMode(nextMode);
-    rebuildQueue(nextMode, filterCategory);
+    setContentFilter(nextContent);
+    rebuildQueue(nextMode, filterCategory, nextContent, topicFilter);
   };
 
   const handleFilterChange = (nextCat: Category | 'ALL' | 'RESCUE') => {
     setFilterCategory(nextCat);
-    rebuildQueue(mode, nextCat);
+    rebuildQueue(mode, nextCat, contentFilter, topicFilter);
+  };
+
+  const handleContentFilterChange = (nextContent: ContentTypeFilter) => {
+    setContentFilter(nextContent);
+    rebuildQueue(mode, filterCategory, nextContent, topicFilter);
+  };
+
+  const handleTopicFilterChange = (nextTopic: string) => {
+    setTopicFilter(nextTopic);
+    rebuildQueue(mode, filterCategory, contentFilter, nextTopic);
   };
 
   const itemById = useMemo(() => {
@@ -306,24 +420,53 @@ export function StudyWorkspace({
           })}
         </div>
 
-        {/* Category Filter for card-based modes */}
+        {/* Filter Controls: Category + Content Type + Topic */}
         {mode !== 'ai_workshop' && mode !== 'sprint' && (
-          <select
-            value={filterCategory}
-            onChange={(e) => handleFilterChange(e.target.value as Category | 'ALL' | 'RESCUE')}
-            aria-label="Lọc bộ thẻ học"
-            className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 focus:border-[#C83E37] focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-          >
-            <option value="ALL">Tất cả bộ thẻ ({allItems.length})</option>
-            <option value="RESCUE">
-              Danh Sách Cần Giải Cứu ({allItems.filter(isItemWeak).length})
-            </option>
-            {(Object.keys(CATEGORY_META) as Category[]).map((cat) => (
-              <option key={cat} value={cat}>
-                {CATEGORY_META[cat].label}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={filterCategory}
+              onChange={(e) => handleFilterChange(e.target.value as Category | 'ALL' | 'RESCUE')}
+              aria-label="Lọc cấp độ HSK và bộ thẻ"
+              className="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 focus:border-[#C83E37] focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+            >
+              <option value="ALL">Tất cả bộ thẻ ({allItems.length})</option>
+              <option value="RESCUE">
+                Danh Sách Cần Giải Cứu ({allItems.filter(isItemWeak).length})
               </option>
-            ))}
-          </select>
+              {(Object.keys(CATEGORY_META) as Category[]).map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_META[cat].label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={contentFilter}
+              onChange={(e) => handleContentFilterChange(e.target.value as ContentTypeFilter)}
+              aria-label="Lọc loại thẻ học"
+              className="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 focus:border-[#C83E37] focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+            >
+              {CONTENT_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={topicFilter}
+              onChange={(e) => handleTopicFilterChange(e.target.value)}
+              aria-label="Lọc theo chủ đề"
+              className="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 focus:border-[#C83E37] focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+            >
+              <option value="ALL">🏷️ Tất cả chủ đề</option>
+              {availableTopics.map(([topicName, count]) => (
+                <option key={topicName} value={topicName}>
+                  {topicName} ({count})
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
 
@@ -383,26 +526,31 @@ export function StudyWorkspace({
           </h3>
           <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
             {queueIds.length === 0
-              ? 'Thử chuyển sang "Tất cả bộ thẻ" hoặc thêm thẻ mới.'
+              ? 'Thử đặt lại bộ lọc cấp độ / loại thẻ / chủ đề để xem thêm thẻ học.'
               : `Bạn vừa hoàn thành ${sessionReviewed} lượt đánh giá chuẩn FSRS-5. Não bộ sẽ củng cố ký ức cực tốt sau giấc ngủ hôm nay!`}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => rebuildQueue(mode, filterCategory)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#C83E37] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#A82C25]"
+              onClick={() => rebuildQueue(mode, filterCategory, contentFilter, topicFilter)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-[#C83E37] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#A82C25]"
             >
               <RotateCcw className="h-4 w-4" />
               Học tiếp lượt mới
             </button>
-            {filterCategory !== 'ALL' && (
+            {(filterCategory !== 'ALL' || contentFilter !== 'random' || topicFilter !== 'ALL') && (
               <button
                 type="button"
-                onClick={() => handleFilterChange('ALL')}
-                className="inline-flex items-center gap-2 rounded-2xl border border-stone-200 px-5 py-2.5 text-xs font-bold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-200"
+                onClick={() => {
+                  setFilterCategory('ALL');
+                  setContentFilter('random');
+                  setTopicFilter('ALL');
+                  rebuildQueue(mode, 'ALL', 'random', 'ALL');
+                }}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-stone-200 px-5 py-2.5 text-xs font-bold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-200"
               >
                 <FileText className="h-4 w-4" />
-                Mở tất cả bộ thẻ
+                Đặt lại toàn bộ bộ lọc
               </button>
             )}
           </div>
