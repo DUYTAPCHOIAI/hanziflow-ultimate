@@ -7,6 +7,7 @@ import {
   type DiffResult,
 } from '../../lib/chineseUtils';
 import { speakChinese } from '../../lib/speech';
+import type { MascotMood } from '../../lib/mascotUtils';
 import type { AppSettings, FSRSRating, StudyItem } from '../../types/schema';
 import { FSRSRatingBar } from '../shared/FSRSRatingBar';
 import { HanziText } from '../shared/HanziText';
@@ -15,9 +16,15 @@ interface ClozeStudyModeProps {
   item: StudyItem;
   settings: AppSettings;
   onRate: (rating: FSRSRating) => void;
+  onMascotReact?: (mood: MascotMood, customMessage?: string) => void;
 }
 
-export function ClozeStudyMode({ item, settings, onRate }: ClozeStudyModeProps) {
+export function ClozeStudyMode({
+  item,
+  settings,
+  onRate,
+  onMascotReact,
+}: ClozeStudyModeProps) {
   const cloze = useMemo(() => generateClozeForItem(item), [item]);
   const [answerInput, setAnswerInput] = useState('');
   const [showPinyinHint, setShowPinyinHint] = useState(false);
@@ -36,6 +43,11 @@ export function ClozeStudyMode({ item, settings, onRate }: ClozeStudyModeProps) 
     const diff = diffChineseStrings(cloze.answer, answerInput);
     setResult(diff);
     speakChinese(item.exampleCN, settings.ttsRate);
+    if (diff.isExact) {
+      onMascotReact?.('happy', 'Điền chuẩn không cần chỉnh! Quá đỉnh luôn!');
+    } else {
+      onMascotReact?.('sad', 'Huhu hơi lệch xíu, xem chữ đỏ/xanh rồi nhớ kỹ nha!');
+    }
   };
 
   return (

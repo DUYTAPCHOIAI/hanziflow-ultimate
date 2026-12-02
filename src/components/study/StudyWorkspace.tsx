@@ -23,8 +23,10 @@ import {
   type StudyItem,
   type StudyModeKey,
 } from '../../types/schema';
+import { pickMascotMessage, type MascotMood } from '../../lib/mascotUtils';
 import { GlobalStudyToolbar } from '../shared/GlobalStudyToolbar';
 import { HanziWriterModal } from '../shared/HanziWriterModal';
+import { StudyMascot } from '../shared/StudyMascot';
 import { AIWorkshopMode } from './AIWorkshopMode';
 import { ClozeStudyMode } from './ClozeStudyMode';
 import { GrammarConfusableMode } from './GrammarConfusableMode';
@@ -186,11 +188,43 @@ export function StudyWorkspace({
   const [revealed, setRevealed] = useState(false);
   const [sessionReviewed, setSessionReviewed] = useState(0);
   const [writerText, setWriterText] = useState<string | null>(null);
+  const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
+  const [mascotMsg, setMascotMsg] = useState<string>(
+    'Tập trung nhé, bạn làm tốt lắm!',
+  );
+  const mascotTimerRef = useRef<number | null>(null);
   const cardStartRef = useRef<number>(0);
 
   useEffect(() => {
     cardStartRef.current = Date.now();
+    return () => {
+      if (mascotTimerRef.current !== null) {
+        window.clearTimeout(mascotTimerRef.current);
+      }
+    };
   }, []);
+
+  const triggerMascot = useCallback(
+    (
+      mood: MascotMood,
+      customMessage?: string,
+      variant: 'good' | 'easy' | 'default' = 'default',
+    ) => {
+      if (mascotTimerRef.current !== null) {
+        window.clearTimeout(mascotTimerRef.current);
+      }
+      setMascotMood(mood);
+      setMascotMsg(customMessage ?? pickMascotMessage(mood, variant));
+      if (mood !== 'idle' && mood !== 'celebrate') {
+        mascotTimerRef.current = window.setTimeout(() => {
+          setMascotMood('idle');
+          setMascotMsg(pickMascotMessage('idle'));
+          mascotTimerRef.current = null;
+        }, 3500);
+      }
+    },
+    [],
+  );
 
   const availableTopics = useMemo(() => {
     const counts = new Map<string, number>();
@@ -281,6 +315,17 @@ export function StudyWorkspace({
       if (!currentItem) return;
       const durationMs = Date.now() - cardStartRef.current;
 
+      // Trigger expressive animated mascot reaction immediately
+      if (rating === 1) {
+        triggerMascot('sad');
+      } else if (rating === 2) {
+        triggerMascot('sweat');
+      } else if (rating === 3) {
+        triggerMascot('happy', undefined, 'good');
+      } else {
+        triggerMascot('happy', undefined, 'easy');
+      }
+
       await recordItemReview({
         item: currentItem,
         rating,
@@ -305,7 +350,7 @@ export function StudyWorkspace({
       setRevealed(false);
       cardStartRef.current = Date.now();
     },
-    [currentItem, cursor, effectiveMode, settings.targetRetention],
+    [currentItem, cursor, effectiveMode, settings.targetRetention, triggerMascot],
   );
 
   const handleReplayCurrentAudio = useCallback(() => {
@@ -477,16 +522,18 @@ export function StudyWorkspace({
         onReplayAudio={currentItem ? handleReplayCurrentAudio : undefined}
       />
 
-      {/* Queue Status Bar for Card Modes */}
+      {/* Queue Status + Companion Mascot Bar (sits cleanly above card so it never covers Hanzi on mobile) */}
       {mode !== 'ai_workshop' && mode !== 'sprint' && queueIds.length > 0 && currentItem && (
-        <div className="mx-auto flex max-w-3xl items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
+          <div className="flex flex-wrap items-center gap-2">
             <span>
               Thẻ <strong>{Math.min(cursor + 1, queueIds.length)}</strong> / {queueIds.length}
             </span>
+            <span>·</span>
+            <span>Đã ôn: {sessionReviewed}</span>
             {mode === 'interleaved' && (
               <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-                Đang xen kẽ:{' '}
+                Xen kẽ:{' '}
                 {effectiveMode === 'vocab'
                   ? 'Từ vựng'
                   : effectiveMode === 'grammar'
@@ -497,7 +544,13 @@ export function StudyWorkspace({
               </span>
             )}
           </div>
-          <span>Đã ôn trong phiên: {sessionReviewed}</span>
+
+          <StudyMascot
+            mascotType={settings.mascotType ?? 'cat'}
+            mood={mascotMood}
+            message={mascotMsg}
+            onPat={() => triggerMascot('happy', 'Meo meo / Gâu gâu! Cố lên nhé, bạn giỏi lắm!')}
+          />
         </div>
       )}
 
@@ -516,9 +569,20 @@ export function StudyWorkspace({
         />
       ) : !currentItem ? (
         <div className="paper-card animate-card-in mx-auto max-w-xl rounded-3xl p-8 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-            <CheckCircle2 className="h-7 w-7" />
-          </div>
+          {queueIds.length > 0 && (settings.mascotType ?? 'cat') !== 'off' ? (
+            <div className="mb-4">
+              <StudyMascot
+                mascotType={settings.mascotType ?? 'cat'}
+                mood="celebrate"
+                size="celebrate"
+                message="Hoan hô! Bạn đã hoàn thành xuất sắc phiên học hôm nay!"
+              />
+            </div>
+          ) : (
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+              <CheckCircle2 className="h-7 w-7" />
+            </div>
+          )}
           <h3 className="text-xl font-extrabold text-stone-900 dark:text-stone-100">
             {queueIds.length === 0
               ? 'Không có thẻ nào khớp bộ lọc hiện tại'
@@ -587,6 +651,7 @@ export function StudyWorkspace({
           settings={settings}
           onRate={handleRate}
           onNextWithoutRate={() => setCursor((c) => c + 1)}
+          onMascotReact={triggerMascot}
         />
       ) : effectiveMode === 'cloze' ? (
         <ClozeStudyMode
@@ -594,6 +659,7 @@ export function StudyWorkspace({
           item={currentItem}
           settings={settings}
           onRate={handleRate}
+          onMascotReact={triggerMascot}
         />
       ) : (
         <TranslateStudyMode

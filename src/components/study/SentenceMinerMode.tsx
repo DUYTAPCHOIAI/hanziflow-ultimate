@@ -2,6 +2,7 @@ import { BookOpenText, CheckCircle2, Headphones, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { diffChineseStrings, type DiffResult } from '../../lib/chineseUtils';
 import { speakChinese } from '../../lib/speech';
+import type { MascotMood } from '../../lib/mascotUtils';
 import type { AppSettings, FSRSRating, StudyItem } from '../../types/schema';
 import { ClickableChineseSentence } from '../shared/ClickableChineseSentence';
 import { FSRSRatingBar } from '../shared/FSRSRatingBar';
@@ -13,6 +14,7 @@ interface SentenceMinerModeProps {
   settings: AppSettings;
   onRate: (rating: FSRSRating) => void;
   onNextWithoutRate: () => void;
+  onMascotReact?: (mood: MascotMood, customMessage?: string) => void;
 }
 
 export function SentenceMinerMode({
@@ -20,6 +22,7 @@ export function SentenceMinerMode({
   allItems,
   settings,
   onRate,
+  onMascotReact,
 }: SentenceMinerModeProps) {
   const [subMode, setSubMode] = useState<'reader' | 'dictation'>('reader');
 
@@ -35,6 +38,11 @@ export function SentenceMinerMode({
     if (!dictationInput.trim()) return;
     const res = diffChineseStrings(sentence, dictationInput);
     setDictationResult(res);
+    if (res.accuracy >= 85) {
+      onMascotReact?.('happy', `Nghe chép chuẩn ${res.accuracy}%! Tai nghe quá xịn!`);
+    } else {
+      onMascotReact?.('sad', 'Huhu hơi nhầm vài chữ, bấm tốc độ 0.6x nghe lại nhé!');
+    }
   };
 
   return (

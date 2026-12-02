@@ -15,7 +15,14 @@ import {
 import { useState } from 'react';
 import { bulkPutStudyItems } from '../../lib/db';
 import { syncWithSupabase, testSupabaseConnection } from '../../lib/syncAdapter';
-import type { AppSettings, EssayRecord, ReviewLog, StudyItem } from '../../types/schema';
+import type {
+  AppSettings,
+  EssayRecord,
+  MascotType,
+  ReviewLog,
+  StudyItem,
+} from '../../types/schema';
+import { MascotAvatarSVG } from '../shared/StudyMascot';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -137,6 +144,71 @@ export function SettingsView({
               className="h-4 w-4 accent-[#C83E37]"
             />
           </label>
+        </div>
+
+        {/* Mascot Companion Picker */}
+        <div className="border-t border-stone-100 pt-4 dark:border-stone-800">
+          <div className="mb-3">
+            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
+              Linh vật đồng hành trong Phòng học
+            </h3>
+            <p className="text-xs text-stone-500">
+              Linh vật SVG chạy 100% offline, thay đổi biểu cảm theo từng lượt ôn tập FSRS của bạn
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                {
+                  key: 'cat' as MascotType,
+                  title: '🐱 Mèo Cam',
+                  desc: 'Mặc định · Dễ thương năng động',
+                },
+                {
+                  key: 'dog' as MascotType,
+                  title: '🐶 Cún Corgi',
+                  desc: 'Trung thành · Cổ vũ nhiệt tình',
+                },
+                {
+                  key: 'off' as MascotType,
+                  title: 'Ẩn linh vật',
+                  desc: 'Giao diện tối giản tuyệt đối',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = (settings.mascotType ?? 'cat') === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => void onUpdateSettings({ mascotType: opt.key })}
+                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
+                    active
+                      ? 'border-[#C83E37] bg-rose-50/50 dark:border-rose-500 dark:bg-rose-950/25'
+                      : 'border-stone-200 bg-stone-50/60 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900/40'
+                  }`}
+                >
+                  {opt.key !== 'off' ? (
+                    <MascotAvatarSVG
+                      type={opt.key}
+                      mood={active ? 'happy' : 'idle'}
+                      className="h-12 w-12 shrink-0"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-200/70 text-xs font-bold text-stone-500 dark:bg-stone-800">
+                      Tắt
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-stone-900 dark:text-stone-100">
+                      {opt.title}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">{opt.desc}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 

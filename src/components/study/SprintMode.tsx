@@ -12,8 +12,10 @@ import {
 import { useEffect, useState } from 'react';
 import { generateClozeForItem, normalizeChineseForGrading } from '../../lib/chineseUtils';
 import { flagItemForRescue, recordItemReview } from '../../lib/db';
+import type { MascotMood } from '../../lib/mascotUtils';
 import type { AppSettings, StudyItem } from '../../types/schema';
 import { HanziText } from '../shared/HanziText';
+import { StudyMascot } from '../shared/StudyMascot';
 
 interface SprintModeProps {
   allItems: StudyItem[];
@@ -318,9 +320,24 @@ export function SprintMode({ allItems, settings, onGoToWeakness }: SprintModePro
     return (
       <div className="paper-card animate-card-in mx-auto max-w-3xl rounded-3xl p-6 sm:p-8">
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-            <Trophy className="h-7 w-7" />
-          </div>
+          {(settings.mascotType ?? 'cat') !== 'off' ? (
+            <div className="mb-3">
+              <StudyMascot
+                mascotType={settings.mascotType ?? 'cat'}
+                mood="celebrate"
+                size="celebrate"
+                message={
+                  accuracy >= 80
+                    ? `Đỉnh cao luôn! Sprint ${durationMin} phút đạt ${accuracy}%!`
+                    : `Hoan hô đã về đích! Các câu sai đã vào Giải cứu để ôn lại nha!`
+                }
+              />
+            </div>
+          ) : (
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+              <Trophy className="h-7 w-7" />
+            </div>
+          )}
           <h2 className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
             Hoàn thành Sprint {durationMin} phút!
           </h2>
@@ -412,10 +429,19 @@ export function SprintMode({ allItems, settings, onGoToWeakness }: SprintModePro
     (selectedOpt === q.correctAnswer ||
       normalizeChineseForGrading(selectedOpt) === normalizeChineseForGrading(q.correctAnswer));
 
+  const sprintMood: MascotMood =
+    selectedOpt === null ? 'idle' : isCorrectPicked ? 'happy' : 'sad';
+  const sprintMsg =
+    selectedOpt === null
+      ? 'Tập trung tốc độ nhé, chọn nhanh nào!'
+      : isCorrectPicked
+        ? 'Chuẩn đét! Phản xạ nhanh quá!'
+        : 'Huhu hơi nhầm xíu, đã lưu vào Giải cứu rồi nha!';
+
   return (
     <div className="paper-card animate-card-in mx-auto max-w-3xl rounded-3xl p-5 sm:p-8">
       {/* Top Progress + Timer */}
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-bold text-stone-700 dark:bg-stone-800 dark:text-stone-200">
             Câu {currentIdx + 1} / {questions.length}
@@ -425,15 +451,22 @@ export function SprintMode({ allItems, settings, onGoToWeakness }: SprintModePro
           </span>
         </div>
 
-        <div
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-extrabold ${
-            secondsLeft <= 30
-              ? 'animate-pulse bg-rose-600 text-white'
-              : 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-          }`}
-        >
-          <Clock className="h-4 w-4" />
-          {formatTimer(secondsLeft)}
+        <div className="flex items-center gap-3">
+          <StudyMascot
+            mascotType={settings.mascotType ?? 'cat'}
+            mood={sprintMood}
+            message={sprintMsg}
+          />
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-extrabold ${
+              secondsLeft <= 30
+                ? 'animate-pulse bg-rose-600 text-white'
+                : 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+            }`}
+          >
+            <Clock className="h-4 w-4" />
+            {formatTimer(secondsLeft)}
+          </div>
         </div>
       </div>
 

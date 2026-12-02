@@ -16,6 +16,7 @@ import type { BackupPayload } from './syncAdapter';
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'default',
   theme: 'light',
+  mascotType: 'cat',
   showPinyin: false, // Hidden by default for active recall
   showToneColors: true,
   showHanViet: true,
@@ -534,6 +535,7 @@ export async function exportFullBackupJSON(): Promise<BackupPayload> {
   const safeSettings = settings
     ? {
         theme: settings.theme,
+        mascotType: settings.mascotType ?? 'cat',
         showPinyin: settings.showPinyin,
         showToneColors: settings.showToneColors,
         showHanViet: settings.showHanViet,

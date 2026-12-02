@@ -104,9 +104,12 @@ export interface EssayRecord {
   nativeUpgradeCN: string;
 }
 
+export type MascotType = 'cat' | 'dog' | 'off';
+
 export interface AppSettings {
   id: 'default';
   theme: 'light' | 'dark';
+  mascotType?: MascotType;
   showPinyin: boolean;
   showToneColors: boolean;
   showHanViet: boolean;
