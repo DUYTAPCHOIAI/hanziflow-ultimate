@@ -112,14 +112,34 @@ function fromSupabaseRow(row: SupabaseStudyItemRow): StudyItem {
 }
 
 function cleanUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
+  return url
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/rest\/v1$/i, '')
+    .replace(/\/+$/, '');
 }
 
-function buildHeaders(anonKey: string): HeadersInit {
+function isPublishableKey(apiKey: string): boolean {
+  return apiKey.trim().startsWith('sb_publishable_');
+}
+
+function buildAuthHeaders(apiKey: string): Record<string, string> {
+  const key = apiKey.trim();
+  const headers: Record<string, string> = {
+    apikey: key,
+  };
+  // New Supabase Publishable keys (sb_publishable_...) are opaque API keys, not JWTs.
+  // Sending them in Authorization: Bearer causes PostgREST JWT validation errors.
+  if (!isPublishableKey(key)) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+function buildHeaders(apiKey: string): HeadersInit {
   return {
+    ...buildAuthHeaders(apiKey),
     'Content-Type': 'application/json',
-    apikey: anonKey.trim(),
-    Authorization: `Bearer ${anonKey.trim()}`,
     Prefer: 'resolution=merge-duplicates,return=minimal',
   };
 }
@@ -129,16 +149,17 @@ export async function testSupabaseConnection(
   anonKey: string,
 ): Promise<SyncStatusResult> {
   const base = cleanUrl(supabaseUrl);
-  if (!base || !anonKey.trim()) {
-    return { ok: false, message: 'Vui lòng nhập đầy đủ Supabase URL và Anon Key.' };
+  const key = anonKey.trim();
+  if (!base || !key) {
+    return {
+      ok: false,
+      message: 'Vui lòng nhập đầy đủ Supabase URL và Publishable / Anon Key.',
+    };
   }
   try {
     const res = await fetch(`${base}/rest/v1/study_items?select=id&limit=1`, {
       method: 'GET',
-      headers: {
-        apikey: anonKey.trim(),
-        Authorization: `Bearer ${anonKey.trim()}`,
-      },
+      headers: buildAuthHeaders(key),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -149,7 +170,7 @@ export async function testSupabaseConnection(
     }
     return {
       ok: true,
-      message: 'Kết nối Supabase thành công! Sẵn sàng đồng bộ hai chiều.',
+      message: `Kết nối Supabase thành công (${isPublishableKey(key) ? 'Publishable Key' : 'JWT Anon Key'})! Sẵn sàng đồng bộ hai chiều.`,
     };
   } catch (err) {
     return {
@@ -170,22 +191,23 @@ export async function syncWithSupabase(params: {
   const base = cleanUrl(params.supabaseUrl);
   const key = params.anonKey.trim();
   if (!base || !key) {
-    return { ok: false, message: 'Thiếu cấu hình Supabase URL hoặc Anon Key.' };
+    return {
+      ok: false,
+      message: 'Thiếu cấu hình Supabase URL hoặc Publishable / Anon Key.',
+    };
   }
 
   try {
     // 1. Pull remote items
     const pullRes = await fetch(`${base}/rest/v1/study_items?select=*`, {
       method: 'GET',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-      },
+      headers: buildAuthHeaders(key),
     });
     if (!pullRes.ok) {
+      const errBody = await pullRes.text().catch(() => '');
       return {
         ok: false,
-        message: `Không thể tải dữ liệu từ Supabase (HTTP ${pullRes.status}). Kiểm tra RLS policy & schema.sql.`,
+        message: `Không thể tải dữ liệu từ Supabase (HTTP ${pullRes.status}). Kiểm tra RLS policy & schema.sql. ${errBody.slice(0, 120)}`,
       };
     }
 

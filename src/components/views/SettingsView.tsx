@@ -381,14 +381,14 @@ export function SettingsView({
 
           <div>
             <label className="mb-1 block text-xs font-bold text-stone-700 dark:text-stone-300">
-              Supabase Anon Public Key
+              Supabase Publishable Key (<code>sb_publishable_...</code>) hoặc Anon Key cũ
             </label>
             <div className="relative">
               <input
                 type={showSupaKey ? 'text' : 'password'}
                 value={settings.supabaseAnonKey}
                 onChange={(e) => void onUpdateSettings({ supabaseAnonKey: e.target.value })}
-                placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                placeholder="sb_publishable_... hoặc eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
                 className="w-full rounded-xl border border-stone-300 bg-white py-2 pr-10 pl-3.5 font-mono text-xs focus:border-[#C83E37] focus:outline-none dark:border-stone-700 dark:bg-stone-900"
               />
               <button
